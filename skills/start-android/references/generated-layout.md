@@ -37,10 +37,23 @@
 |---|---|
 | `core/sdk` | `api(libs.sdk)`, `SdkInitializer` (`// tezca-android:sdk-init`), `SdkUseCaseModule` (`// tezca-android:sdk-usecases`, ViewModelComponent) |
 
-## CI (`--ci`)
+## Quality gate (always, from add-validators)
 | Path | Purpose |
 |---|---|
-| `.github/workflows/ci.yml` | PRs and pushes to main/dev: unit tests, lint, assemble |
-| `.github/workflows/dev.yml` | push to `dev`: dev release APK → Firebase App Distribution |
-| `.github/workflows/release.yml` | published GitHub Release `vX.Y.Z`: prod AAB → Play internal track |
+| `quality` | the single entry point (`quick`, `architecture`, `test`, `lint`, `coverage`, `mutation`, `snapshots`, `dependencies`, `check`, `ci`, `weekly`, `sonar`) |
+| `quality-tools/` | JVM-only Gradle build: Detekt CLI + Tezca rules (`detekt-rules`), Konsist rules (`architecture`), fixtures that every rule must catch, `scripts/qt.py` (graph, policy, coverage, mutation, reports), agent and Git hooks |
+| `config/quality/` | `rules.json` (catalog by checklist ID), `thresholds.json` (Mobile profile), `protected-paths.txt`, `architecture-baseline.txt` |
+| `config/detekt/detekt.yml` | Detekt + ktlint configuration |
+| `build-logic/.../AndroidQuality{,Root}ConventionPlugin.kt` | Lint, Kover, MutKt, Roborazzi and Sonar on the real variants; `quality*` lifecycle tasks |
+| `.github/workflows/ci.yml` | PRs and pushes to main/dev on the homelab runner: `./quality ci`; `quality / required` check; Sonar on main |
+| `.github/workflows/weekly.yml` | Sunday audit of main: full suite, every mutant, every snapshot, Sonar |
+| `.github/dependabot.yml`, `.github/CODEOWNERS` | weekly Gradle + Actions updates; reviewers of the quality policy |
+| `docs/quality.md` | how the gate works, thresholds, baselines, hooks, runner, Sonar and protection |
+| `.claude/settings.json`, `.codex/hooks.json`, Git hooks | only if chosen (opt-in) |
+
+## CD (`--ci`)
+| Path | Purpose |
+|---|---|
+| `.github/workflows/dev.yml` | after Quality passes on `dev`: that exact SHA's dev release APK → Firebase App Distribution |
+| `.github/workflows/release.yml` | published GitHub Release `vX.Y.Z` on a SHA whose `quality / required` passed on main: prod AAB → Play internal track |
 | `docs/ci-secrets.md` | every secret, where it comes from |

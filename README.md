@@ -7,7 +7,7 @@ Agent skills for **native Android** apps built on Google's [recommended architec
 
 Works as a Claude Code plugin; the same folders also install into Codex, Cursor, Antigravity, Gemini CLI, OpenCode, Copilot and OpenClaw.
 
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ## Skills
 | Skill | What it does |
@@ -23,6 +23,9 @@ Works as a Claude Code plugin; the same folders also install into Codex, Cursor,
 | `make-screen` | End to end: builds whatever is missing (api → database → repository → use cases → ViewModel), then Route + stateless Screen (Scaffold insets, loading/empty/error/pull-to-refresh), strings in every locale, previews, the NavKey + entry, and verifies. |
 | `add-tests` | MockWebServer / MockEngine, Robolectric + in-memory Room, DataStore on a temp file, fakes, Turbine, `MainDispatcherRule`, Compose UI tests, migrations. |
 | `add-sdk` | Integrates a third-party SDK from its docs URL behind a vendor-neutral interface (`CrashReporter`, `PurchaseManager`…) with Hilt, plus a console checklist. |
+| `add-validators` | Installs the quality gate: `./quality` (quick, architecture, test, lint, coverage, mutation, snapshots, dependencies, check, ci, weekly, sonar), Konsist + Detekt rules mapped to the checklist IDs, ktlint, Android Lint, Kover diff coverage, MutKt mutation testing, Roborazzi snapshots, SonarQube, CI on the homelab runner, weekly audit, Dependabot, CODEOWNERS and opt-in Claude Code / Codex / Git hooks. Idempotent, never overwrites; existing projects get reviewed baselines. |
+| `validate-quality` | Runs the static side of the gate, fixes the code by rule ID (never the rules), two automatic rounds, then reports. |
+| `validate-tests` | Runs tests, diff coverage, mutation and snapshots; strengthens tests instead of weakening them; two rounds, then reports. |
 | `android-quality-check` | Audits a project against the architecture recommendations and core app quality checklist, reports P0/P1/P2 findings with `file:line` evidence, fixes what you approve. |
 | `android-architecture` | The shared conventions every skill reads: layers, modules, naming, `DataResult`/`AppError`, Hilt rules, dispatchers, offline-first contract, presentation contract, strings/theming/a11y, SDK mode. |
 
@@ -35,8 +38,10 @@ new-feature orders
 make-screen order list        → offline-first list with pull to refresh, Room cache, detail screen
 add-tests                     → ViewModel, repository and DAO tests
 add-sdk https://firebase.google.com/docs/crashlytics/get-started?platform=android
+validate-quality / validate-tests → ./quality check before every PR (CI runs ./quality ci)
 android-quality-check         → report before a release
 ```
+Existing project: `add-validators` → measure → reviewed baselines → enforce.
 In KMP-SDK mode: `start-android` (SDK coordinates + repo) → `new-feature` → `make-screen` on top of the SDK's use cases.
 
 ## Architecture in one picture
@@ -45,6 +50,15 @@ Route/Screen ─▶ ViewModel ─▶ UseCase ─▶ Repository ─┬─▶ Remo
  (Compose)     (StateFlow)    (1 job)   (offline-1st) └─▶ LocalDataSource  ─▶ Room DAO / DataStore
 :app ─▶ :feature:* ─▶ :core:{common, ui, navigation, network, database, datastore | sdk, testing}
 ```
+
+## Quality gate
+Every project gets the same `./quality` command, used by agents, people, Git/agent hooks and CI:
+```
+./quality quick --changed   seconds, no Android SDK: detekt (Tezca rules + ktlint) + module graph
+./quality architecture      Konsist rules (S1–S6, V1, V5, V8, D4, U3…) + the validators' own self-tests
+./quality check             + unit tests, Lint, diff coverage (70 %), mutation (MutKt, 60 % measure-first), snapshots, dependencies
+```
+Rules use the checklist IDs (`skills/android-architecture/references/quality-checklist.md`), reports land in `quality-reports/` with one schema (PASS / FAIL / NOT_APPLICABLE / UNAVAILABLE), and the gate's own config is protected: changing it, lowering a threshold or adding a suppression is flagged for human review. Details: `skills/add-validators/` (`references/tooling.md`, `references/ci-and-protection.md`, `references/rule-catalog.md`).
 
 ## Install
 
@@ -103,4 +117,5 @@ evals/evals.json            end-to-end prompts and assertions used to validate t
 ## Developing the skills
 - `skills/start-android/assets/templates/{base,native,network-retrofit,network-ktor,kmp-sdk,ci}` are real, compilable files rendered by `scripts/scaffold.py` (placeholders `__PKG__`, `__APP_ID__`, `__APP_CLASS__`…; line blocks between `//@if <flag>` / `#@if <flag>` and `@endif` for `native`, `sdk`, `retrofit`, `ktor`, `ci`).
 - After changing a template, render all three variants into a scratch folder and run `./gradlew :app:assembleDevDebug testDevDebugUnitTest testDebugUnitTest :app:lintDevDebug`.
-- `evals/evals.json` holds the end-to-end prompts and assertions; run them with skill-creator.
+- `evals/evals.json` holds the end-to-end prompts and assertions; the new skills keep their test cases as folders in `skills/<skill>/evals/<case>/` (skill-creator / `claude plugin eval` format). Run them with skill-creator.
+- Quality tooling: `skills/add-validators/assets/templates/quality-tools` is a standalone JVM build. After changing a rule, render a project, install the gate and run `./quality quick` and `./quality architecture` (the fixture self-tests must still pass); `references/tooling.md` lists what has and hasn't been verified on a real runner.

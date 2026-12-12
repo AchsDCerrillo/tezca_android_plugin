@@ -1,0 +1,33 @@
+# Entries add-validators merges into gradle/libs.versions.toml (only keys that are missing).
+# Versions checked on Maven Central / the Gradle Plugin Portal on 2026-12-12; see
+# skills/add-validators/references/tooling.md for why each tool and what is still unverified.
+[versions]
+detekt = "1.23.8"
+konsist = "0.18.1"
+kover = "0.9.11"
+mutkt = "0.6.0"
+roborazzi = "1.81.0"
+sonarqube = "7.6.0.18749"
+
+[libraries]
+detekt-api = { module = "io.gitlab.arturbosch.detekt:detekt-api", version.ref = "detekt" }
+detekt-cli = { module = "io.gitlab.arturbosch.detekt:detekt-cli", version.ref = "detekt" }
+detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
+detekt-test = { module = "io.gitlab.arturbosch.detekt:detekt-test", version.ref = "detekt" }
+konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+roborazzi-junit-rule = { module = "io.github.takahirom.roborazzi:roborazzi-junit-rule", version.ref = "roborazzi" }
+kover-gradlePlugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
+mutkt-gradlePlugin = { module = "io.github.rodrigotimoteo:mutkt-gradle", version.ref = "mutkt" }
+roborazzi-gradlePlugin = { module = "io.github.takahirom.roborazzi:roborazzi-gradle-plugin", version.ref = "roborazzi" }
+sonarqube-gradlePlugin = { module = "org.sonarsource.scanner.gradle:sonarqube-gradle-plugin", version.ref = "sonarqube" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+mutkt = { id = "io.github.rodrigotimoteo.mutkt", version.ref = "mutkt" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+sonarqube = { id = "org.sonarqube", version.ref = "sonarqube" }
+# Convention plugin from build-logic (no version: it comes from the included build)
+tezca-quality-root = { id = "tezca.android.quality.root" }

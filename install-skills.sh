@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the tezca-android-development skills (start-android, new-feature, make-*, add-tests, add-sdk, android-quality-check, android-architecture) into coding agents: Claude Code as a real plugin through the
+# Install the tezca-android-development skills (start-android, new-feature, make-*, add-tests, add-sdk, add-validators, validate-quality, validate-tests, android-quality-check, android-architecture) into coding agents: Claude Code as a real plugin through the
 # Claude plugin marketplace (claude-plugin), or as plain Agent Skills folders for Codex, OpenCode,
 # Gemini CLI, Antigravity, GitHub Copilot, Cursor and Claude Code (claude).
 #
@@ -210,7 +210,7 @@ claude_plugin() {
       || die "claude plugin marketplace add failed for $MARKETPLACE_SOURCE"
   fi
   (cd "$cwd" && run claude plugin install "$PLUGIN_ID" --scope "$scope") || die "claude plugin install failed."
-  ok "Claude plugin $PLUGIN_ID installed ($scope): /tezca-android-development:start-android, new-feature, make-api, make-database, make-preferences, make-repository, make-usecase, make-viewmodel, make-screen, add-tests, add-sdk, android-quality-check, android-architecture."
+  ok "Claude plugin $PLUGIN_ID installed ($scope): /tezca-android-development:start-android, new-feature, make-api, make-database, make-preferences, make-repository, make-usecase, make-viewmodel, make-screen, add-tests, add-sdk, add-validators, validate-quality, validate-tests, android-quality-check, android-architecture."
   [ -n "$PREFIX" ] && info "  (--prefix only applies to plain skill folders; the plugin is namespaced already.)"
   return 0
 }
@@ -258,6 +258,7 @@ for s in $SKILLS; do
   out="$STAGE/$(pname "$s")"
   mkdir -p "$out"
   cp -R "$PLUGIN_DIR/skills/$s/." "$out/"
+  rm -rf "$out/evals"   # test cases stay in the repo, not in installed skills
   find "$out" -name '__pycache__' -prune -exec rm -rf {} +
   # Inside the Claude plugin the skills are /tezca-android-development:<name>; standalone they're just <name>.
   find "$out" -name '*.md' -exec sed -i.bak 's#/tezca-android-development:\([a-z-]*\)#the \1 skill#g' {} \; -exec rm -f {}.bak \;

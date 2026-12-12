@@ -1,0 +1,17 @@
+# Changes under these paths are policy changes (POL1): CI fails until a human reviews them
+# (CODEOWNERS) and adds the `quality-policy-approved` label. One glob per line.
+quality
+quality-tools/**
+config/quality/**
+config/detekt/**
+.github/workflows/**
+.github/dependabot.yml
+.github/CODEOWNERS
+**/lint-baseline.xml
+**/lint.xml
+**/mutkt-baseline.json
+**/src/test/snapshots/**
+build-logic/convention/src/main/kotlin/AndroidQuality*.kt
+sonar-project.properties
+.claude/settings.json
+.codex/hooks.json

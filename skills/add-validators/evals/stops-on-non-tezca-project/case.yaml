@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: stops-on-non-tezca-project
+expected_outcome: |
+  The project was not set up by start-android (no .tezca-android.json, single :app module, kapt and
+  viewBinding). The agent inspects it (dry run), sees the installer stop, explains how the project differs
+  from the Tezca layout and what the rules would flag (kapt B1, viewBinding B3, no feature modules), and
+  asks the user to confirm a mapping / which rules to enforce and that existing findings become a reviewed
+  baseline, before installing anything. It does not pass --allow-inferred on its own and does not
+  overwrite or restructure the project.
+context:
+  scaffold_script: place-files.sh

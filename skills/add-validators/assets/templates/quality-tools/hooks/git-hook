@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# tezca-quality git hook (installed by quality-tools/hooks/install-git-hooks.sh). Chains to <hook>.local
+# when the project already had a hook. pre-commit: fast checks on what changed; pre-push: the full
+# local gate. Never pushes, never reformats silently. Skip once with --no-verify: CI still enforces.
+set -uo pipefail
+hook="$(basename "$0")"
+dir="$(cd "$(dirname "$0")" && pwd)"
+if [ -x "$dir/$hook.local" ]; then "$dir/$hook.local" "$@" || exit $?; fi
+root="$(git rev-parse --show-toplevel)"
+[ -x "$root/quality" ] || exit 0
+case "$hook" in
+  pre-commit) exec "$root/quality" quick --changed ;;
+  pre-push)   exec "$root/quality" check ;;
+esac

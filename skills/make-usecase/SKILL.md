@@ -31,7 +31,8 @@ Templates: `references/templates.md`.
    fun provideGetSoundUseCase(): GetSoundUseCase = SetupDi.getUseCase()
    ```
    Keep `ViewModelComponent` for use cases (stateless); stateful SDK services (session, player) go in a `SingletonComponent` module in the same package with `@Singleton`.
-3. Verify with `./gradlew :app:assembleDevDebug`, and tell the user which ViewModels can now inject it.
+3. Verify with `./gradlew :app:assembleDevDebug`, and tell the user which ViewModels can now inject it. A use case with logic gets its `<Verb><X>UseCaseTest` in the same change (add-tests; the gate's Q11 and diff coverage check it).
+4. **Quality gate** (projects with `./quality`, see add-validators): run `./quality quick --changed` and `./quality architecture`, fix findings by rule ID with the validate-quality skill, and `./quality check` before you report the work as done (validate-tests for tests, coverage, mutation and snapshots). Fix the code, never the gate: quality config, baselines, goldens and suppressions are policy changes for a human.
 
 ## Output to the user
 The use case signature(s), which repositories they use, and where to call them from (make-viewmodel).

@@ -22,7 +22,8 @@ import __PKG__.core.database.applyDefaults
 class SyncMetadataStoreTest {
 
     private val dispatcher = StandardTestDispatcher()
-    private val database = Room.inMemoryDatabaseBuilder<CoreDatabase>(ApplicationProvider.getApplicationContext<Context>())
+    private val database = Room
+        .inMemoryDatabaseBuilder<CoreDatabase>(ApplicationProvider.getApplicationContext<Context>())
         .applyDefaults(dispatcher)
         .build()
     private var now = Instant.fromEpochMilliseconds(1_000_000)
