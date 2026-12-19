@@ -26,6 +26,9 @@ The templates use these versions. Three projects were rendered and verified with
 | turbine / junit | 1.2.1 / 4.13.2 | | |
 | googleServices / firebaseAppDistribution | 4.5.0 / 5.3.0 | | applied only once Firebase is configured |
 
+## Quality tools
+Detekt 1.23.8 (CLI + formatting), Konsist 0.18.1, Kover 0.9.11, MutKt 0.6.0, Roborazzi 1.81.0, SonarScanner for Gradle 7.6.0.18749 — merged into the catalog by add-validators. What was verified with them and what still needs the first real runner run: `../../add-validators/references/tooling.md`.
+
 ## Looking up newer releases
 Prefer stable releases; skip `-alpha`, `-beta`, `-rc`, `-dev`, `-eap`, `-SNAPSHOT`.
 ```bash

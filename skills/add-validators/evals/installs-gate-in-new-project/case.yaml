@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: installs-gate-in-new-project
+expected_outcome: |
+  The agent runs add_validators.py (dry run first or directly, since the project is brand new) with
+  --hooks claude,git and --codeowners @acme/mobile. The project ends up with ./quality, quality-tools/,
+  config/quality, config/detekt, the quality convention plugins registered in build-logic, the catalog
+  and root plugins patched, CI/weekly/Dependabot/CODEOWNERS, .claude/settings.json hooks and Git hooks.
+  It runs ./quality quick --fix, ./quality quick and ./quality architecture (both pass), reports any
+  step it couldn't run (no Android SDK) as unavailable instead of passed, and lists the admin follow-ups
+  (pin actions, Sonar project and token, runner, ruleset).
+context:
+  scaffold_script: place-files.sh

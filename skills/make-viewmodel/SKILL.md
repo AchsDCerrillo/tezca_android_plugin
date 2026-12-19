@@ -29,7 +29,8 @@ Templates: `references/templates.md` — pick the closest pattern: **list** (obs
    - Queries/filters that change: `MutableStateFlow` + `flatMapLatest` (+ `debounce(300)` for typed text) so stale requests are cancelled instead of racing.
    - Never: `Context`, `Dispatchers.*`, repositories, `LiveData`, exposing `MutableStateFlow`, boolean "navigate now" flags in state.
 3. **No module entry** — Hilt discovers `@HiltViewModel`s.
-4. **Verify** — `./gradlew :feature:<name>:compileDebugKotlin`. Offer a ViewModel test (add-tests: fakes + `MainDispatcherRule` + Turbine) covering initial load, refresh failure with cached data, and the main action.
+4. **Verify** — `./gradlew :feature:<name>:compileDebugKotlin`. Write the ViewModel test in the same change (add-tests: fakes + `MainDispatcherRule` + Turbine) covering initial load, refresh failure with cached data, and the main action — the gate requires `<Screen>ViewModelTest` (Q11), checks diff coverage and measures surviving mutants. The ViewModel injects use cases only (S1), keeps mutable state private (V1) and never hardcodes a dispatcher (V4).
+5. **Quality gate** (projects with `./quality`, see add-validators): run `./quality quick --changed` and `./quality architecture`, fix findings by rule ID with the validate-quality skill, and `./quality check` before you report the work as done (validate-tests for tests, coverage, mutation and snapshots). Fix the code, never the gate: quality config, baselines, goldens and suppressions are policy changes for a human.
 
 ## SDK mode notes
 - Inject the bridged SDK use cases exactly like app use cases.

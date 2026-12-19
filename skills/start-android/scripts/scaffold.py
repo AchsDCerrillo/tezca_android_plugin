@@ -10,7 +10,7 @@
 What it does:
   1. Renders templates/base plus the overlays for the chosen options into a staging folder:
      native -> templates/native + templates/network-<retrofit|ktor>; kmp-sdk -> templates/kmp-sdk;
-     --ci -> templates/ci. Placeholders (__PKG__, __APP_ID__, ...) are replaced in contents and paths.
+     --ci -> templates/ci (CD: dev.yml, release.yml; CI is the quality gate from add-validators). Placeholders (__PKG__, __APP_ID__, ...) are replaced in contents and paths.
      Lines between `//@if <flag>` (or `#@if`, `<!--@if ...-->`) and the matching `@endif` are kept
      only when the flag is on. Flags: native, sdk, retrofit, ktor, ci.
   2. Copies every staged file that does not exist in --dest yet.
@@ -33,7 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TEMPLATES = HERE.parent / "assets" / "templates"
-PLUGIN_VERSION = "0.1.0"
+PLUGIN_VERSION = "0.2.0"
 BINARY_SUFFIXES = {".png", ".jpg", ".jar", ".webp", ".ico"}
 IF_RE = re.compile(r"^\s*(?://|#|<!--)\s*@if\s+(!?)(\w+)\s*(?:-->)?\s*$")
 ENDIF_RE = re.compile(r"^\s*(?://|#|<!--)\s*@endif\s*(?:-->)?\s*$")
@@ -236,7 +236,7 @@ def main() -> int:
     parser.add_argument("--sdk-repo", help="kmp-sdk mode: Maven repo URL (GitHub Packages)")
     parser.add_argument("--sdk-exposes", choices=["usecases", "viewmodels", "both"], default="usecases")
     parser.add_argument("--sdk-locator", default="", help="kmp-sdk mode: how to obtain an SDK object, e.g. 'SetupDi.getUseCase<T>()'")
-    parser.add_argument("--ci", action="store_true", help="add GitHub Actions workflows")
+    parser.add_argument("--ci", action="store_true", help="add the CD workflows (Firebase dev builds, Play releases); CI comes from add-validators")
     parser.add_argument("--staging", type=Path, help="Keep the rendered tree here (default: temp dir)")
     parser.add_argument("--force", action="store_true", help="Overwrite conflicting files (writes .bak)")
     parser.add_argument("--dry-run", action="store_true")
@@ -252,9 +252,9 @@ def main() -> int:
     if not dest.is_dir():
         parser.error(f"--dest {dest} is not a directory")
 
+    if args.staging and args.staging.exists() and (not args.staging.is_dir() or any(args.staging.iterdir())):
+        parser.error(f"--staging {args.staging} is not empty: pass a new or empty folder (nothing is ever deleted)")
     staging = args.staging or Path(tempfile.mkdtemp(prefix="tezca-android-"))
-    if staging.exists() and any(staging.iterdir()):
-        shutil.rmtree(staging)
     staging.mkdir(parents=True, exist_ok=True)
 
     render(args, staging)

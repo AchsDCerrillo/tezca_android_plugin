@@ -28,6 +28,7 @@ dependencies {
 //@if native
     compileOnly(libs.room3.gradlePlugin)
 //@endif
+    // tezca-quality:build-logic-deps (add-validators adds the quality tool plugins below this line)
 }
 
 gradlePlugin {

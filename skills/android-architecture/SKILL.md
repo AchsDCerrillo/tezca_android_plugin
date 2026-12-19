@@ -167,7 +167,20 @@ Inside a feature everything is `internal` except what `:app` must reach: the `<f
 
 ## 12. Before you finish any change
 
+With the quality gate installed (`./quality`, add-validators), the checks below are automated: run `./quality quick --changed` while working and `./quality check` before you report done; fix findings by rule ID with validate-quality / validate-tests (§13). Otherwise check them by hand:
+
+
 - `./gradlew :<module>:compileDebugKotlin` (or the module's tests) passes; for wiring changes run `./gradlew :app:assembleDevDebug` (Hilt validates the graph at compile time).
 - No DTO/entity outside `data/`, no repository injected into a ViewModel, no `Dispatchers.*`, no `Context` in ViewModels.
 - New strings exist in `values/` and every `values-<locale>/`.
 - New screens handle insets and have previews.
+
+## 13. The quality gate
+
+`add-validators` turns these conventions into executable checks; `start-android` installs it in every new project. One entry point for agents, people, hooks and CI: `./quality <quick|architecture|test|lint|coverage|mutation|snapshots|dependencies|check|ci|weekly>`, reports in `quality-reports/`.
+
+- **Rule IDs** are the checklist's (D/U/V/B/Q in `references/quality-checklist.md`) plus structure rules S1–S6 (ViewModels inject use cases only, feature modules internal, kmp-sdk keeps no app-side data layer, layers point inward, core never depends on features, no module cycles). `config/quality/rules.json` in the project says how each is checked and whether it blocks.
+- **Thresholds** (`config/quality/thresholds.json`, Mobile profile): diff coverage ≥ 70 % of changed executable lines; mutation score ≥ 60 % (measured first, enforced after approval); snapshots match the reviewed goldens; Sonar gate *Tezca Mobile* on main.
+- **Policy**: `quality`, `quality-tools/`, `config/quality/`, `config/detekt/`, workflows, baselines, goldens and hook settings are protected. Changing them, lowering a threshold or adding a suppression is a decision for a person (CI flags POL1–POL3). When a rule seems wrong for a case, explain it to the user instead of working around it.
+- **Two rounds**: agents fix and re-run at most twice on their own, then report what's left; a step that couldn't run is UNAVAILABLE, never passed.
+

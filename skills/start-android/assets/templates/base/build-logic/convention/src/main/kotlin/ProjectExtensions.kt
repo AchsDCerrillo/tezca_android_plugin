@@ -21,7 +21,9 @@ internal fun VersionCatalog.lib(alias: String): Provider<MinimalExternalModuleDe
     findLibrary(alias).orElseThrow { IllegalArgumentException("Library '$alias' missing from libs.versions.toml") }
 
 internal fun VersionCatalog.versionOf(alias: String): String =
-    findVersion(alias).orElseThrow { IllegalArgumentException("Version '$alias' missing from libs.versions.toml") }.requiredVersion
+    findVersion(alias)
+        .orElseThrow { IllegalArgumentException("Version '$alias' missing from libs.versions.toml") }
+        .requiredVersion
 
 /**
  * Namespace / package of a module, derived from `tezca.basePackage` in gradle.properties and the

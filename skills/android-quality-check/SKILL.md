@@ -13,6 +13,8 @@ Evidence first, then fixes. Never "fix" style the project deliberately chose dif
 - Ignore build outputs and vendored copies: `build/`, `.gradle/`, `.claude/worktrees/`, generated sources.
 
 ## 2. Scan
+If the project has `./quality` (add-validators), start there: `./quality check` (or `quick` + `architecture` without an Android SDK) gives the automated findings with rule IDs, and `quality-reports/summary.md` is your first evidence. Then walk the checklist for the rows the gate can't automate (`enforce: false` / method `human` in `config/quality/rules.json`: D1, D3, D6, D7, U2, U4, V3, V6, V7, B2, Q2, Q3, Q6, Q8, Q10). Without the gate, offer add-validators at the end of the report.
+
 Walk `../android-architecture/references/quality-checklist.md` (checks D1–D10, U1–U4, V1–V8, B1–B7, Q1–Q11). Each row has a **Detect** column; use fast greps first, then read the hits to confirm (a grep hit is a lead, not a finding). Useful greps (run from the project root, Kotlin/Gradle/XML only):
 ```bash
 rg -n 'Dispatchers\.(IO|Main|Default)' --type kotlin -g '!**/DispatchersModule.kt' -g '!**/test/**'
@@ -53,5 +55,5 @@ Offer to publish it as a page or doc if the user wants to share it with a team.
 - One PR-sized group at a time, smallest risk first (build hygiene, dispatchers, lifecycle-aware collection) before structural refactors (moving logic out of composables, splitting modules).
 - Follow the git rules of the project (branch + PR, never direct pushes to shared branches; read CLAUDE.md / memory for the target branch).
 - Use the make-* skills' templates for replacements (e.g. a `DataResult`-returning data source, a `stateIn` ViewModel).
-- After each group: build, unit tests, lint — and say exactly what was verified. Anything not verifiable locally (device-only behaviour, Play policy) is reported as such.
+- After each group: build, unit tests, lint (or `./quality check`) — and say exactly what was verified. Fix code, not the gate: never turn a finding into a suppression, a baseline entry or a lower threshold without the user's explicit decision. Anything not verifiable locally (device-only behaviour, Play policy) is reported as such.
 - Root causes in an external SDK the app consumes are reported with evidence for the SDK's owners, not patched around in the app.

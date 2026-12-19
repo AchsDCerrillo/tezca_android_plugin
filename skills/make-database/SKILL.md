@@ -32,4 +32,5 @@ Templates: `references/templates.md`.
 ## Verify
 - `./gradlew :feature:<name>:compileDebugKotlin` (KSP errors such as "Cannot find getter" or "not annotated with @Database" appear here; fixes in the templates' last section), then `:app:assembleDevDebug` for the Hilt graph.
 - Offer DAO tests through `add-tests` (Robolectric + in-memory database, same pattern as `:core:database`'s `SyncMetadataStoreTest`), plus a `MigrationTestHelper` test when you added a migration.
+- **Quality gate** (projects with `./quality`, see add-validators): run `./quality quick --changed` and `./quality architecture`, fix findings by rule ID with the validate-quality skill, and `./quality check` before you report the work as done (validate-tests for tests, coverage, mutation and snapshots). Fix the code, never the gate: quality config, baselines, goldens and suppressions are policy changes for a human.
 - Report the files changed and the new database version.

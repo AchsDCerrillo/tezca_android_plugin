@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "comment": "Tezca Mobile profile. Protected file: lowering a value is a policy change (POL2) and needs human approval. Sonar's own gate (Tezca Mobile) is configured on the server; these values drive the local/CI gates.",
+  "profile": "mobile",
+  "coverage": {
+    "diffMinPercent": 70,
+    "enforceDiff": true,
+    "globalInformationalOnly": true,
+    "variant": "tezca"
+  },
+  "mutation": {
+    "minScorePercent": 60,
+    "enforce": false,
+    "timeoutMs": 30000,
+    "threads": 2,
+    "maxMutantsPerClass": 0,
+    "taskTimeoutMinutes": 40
+  },
+  "snapshots": {
+    "tool": "roborazzi",
+    "enforce": true
+  },
+  "sonar": {
+    "qualityGate": "Tezca Mobile",
+    "qualityProfile": "Tezca Kotlin",
+    "newCodeCoveragePercent": 70,
+    "newCodeDuplicationPercent": 3,
+    "waitTimeoutSeconds": 300
+  },
+  "hooks": {
+    "stopCommand": "check",
+    "stopTimeoutSeconds": 600,
+    "maxAutoFixRounds": 2,
+    "comment": "stopCommand: check (default) or quick for a faster Stop hook on large projects"
+  }
+}

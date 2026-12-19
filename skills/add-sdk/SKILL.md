@@ -34,5 +34,7 @@ Extract: artifact coordinates + latest **stable** version (verify on Maven Centr
 ```
 If something can't be verified here (console setup, device-only features like push or billing), say so explicitly.
 
+- **Quality gate** (projects with `./quality`, see add-validators): run `./quality quick --changed` and `./quality architecture`, fix findings by rule ID with the validate-quality skill, and `./quality check` before you report the work as done (validate-tests for tests, coverage, mutation and snapshots). Fix the code, never the gate: quality config, baselines, goldens and suppressions are policy changes for a human. The vendor SDK stays behind the interface in the data layer: no vendor types in `domain/` (U3) or ViewModels (S1, V5).
+
 ## 5. Hand over a checklist
 A short numbered list of what the user must do outside the code, with links from the docs (create the project/app in the vendor console for `<appId>` and `<appId>.dev`, download config files, add CI secrets, test accounts…), then the one-line usage from a ViewModel/use case (`crashReporter.recordNonFatal(e)`).

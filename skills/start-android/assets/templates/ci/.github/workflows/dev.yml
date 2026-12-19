@@ -1,19 +1,53 @@
-# Every push to `dev` ships a dev-flavor release build (dev BASE_URL) to Firebase App Distribution.
+# Ships a dev-flavor release build (dev BASE_URL) to Firebase App Distribution, but only for a commit
+# on `dev` whose `quality / required` check passed: it runs after Quality (or by hand) and builds that
+# exact SHA. The tests already ran in Quality, so this job only builds, signs and uploads.
 name: Dev distribution
 
 on:
-  push:
+  workflow_run:
+    workflows: [Quality]
+    types: [completed]
     branches: [dev]
   workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
 
 concurrency:
   group: dev-distribution
   cancel-in-progress: true
 
 jobs:
+  verify:
+    name: SHA is on dev and passed the quality gate
+    # A push to dev that passed Quality, or a manual run: both are checked against the SHA's own check run.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: SHA is on dev
+        run: git merge-base --is-ancestor "$SHA" origin/dev
+      - name: quality / required succeeded for this exact SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=quality%20%2F%20required" \
+            --jq '[.check_runs[] | .conclusion] | if length == 0 then "missing" elif all(. == "success") then "success" else "failure" end')"
+          echo "quality / required: $conclusion"
+          test "$conclusion" = "success"
+
   firebase:
     name: Android -> Firebase App Distribution
+    needs: [verify]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/release.keystore
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -25,6 +59,9 @@ jobs:
 #@endif
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,6 +71,8 @@ jobs:
         run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
       - name: Build dev release APK
         run: ./gradlew :app:assembleDevRelease -PversionCode=${{ github.run_number }} -PversionName=0.0.${{ github.run_number }}-dev
+      - name: Smoke check the artifact
+        run: test -s app/build/outputs/apk/dev/release/app-dev-release.apk
       - name: Upload to Firebase App Distribution
         uses: wzieba/Firebase-Distribution-Github-Action@v1
         with:
@@ -41,4 +80,4 @@ jobs:
           serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           groups: ${{ vars.FIREBASE_TESTER_GROUPS }}
           file: app/build/outputs/apk/dev/release/app-dev-release.apk
-          releaseNotes: ${{ github.event.head_commit.message }}
+          releaseNotes: ${{ github.event.workflow_run.head_commit.message || 'manual dev build' }}

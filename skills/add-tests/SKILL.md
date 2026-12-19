@@ -25,6 +25,7 @@ Templates: `references/templates.md`.
 | Use case | fake repositories | the business rule, each `AppError.Domain` code |
 | ViewModel | fakes (MockK for final SDK use cases) + `MainDispatcherRule` + Turbine | initial state, loading → content, error with/without cached data, each `Action`, `Event`s emitted |
 | Screen | `createComposeRule()` under Robolectric (`@RunWith(AndroidJUnit4::class)`) | renders each state; clicks call `onAction` with the right action (test the stateless `Screen`, not the Route) |
+| Snapshot | Roborazzi (`captureRoboImage`) on the stateless `Screen` | loading / content / empty / error (+ dark) with pinned size, locale, theme and fake data; goldens recorded explicitly and reviewed |
 
 ## Rules
 - **Fakes over mocks** for your own interfaces: `internal class FakeOrdersRepository : OrdersRepository` backed by `MutableStateFlow`, with knobs (`var refreshResult: DataResult<Unit>`, `val created = mutableListOf<…>()`). Put shared fakes in the module's `src/test/.../fake/` (or `:core:testing` when several modules need them). MockK only for third-party types you can't wrap.
@@ -33,8 +34,10 @@ Templates: `references/templates.md`.
 - Names describe behaviour: `` `refresh failure keeps cached orders and reports the error` ``.
 - Robolectric tests need `@RunWith(AndroidJUnit4::class)`; plain JVM tests don't (faster).
 - A bug fix gets a test that fails before the fix.
+- **Strong, not just present.** Every test asserts an outcome (state field, event, returned `DataResult`/`AppError`, stored row). The gate measures diff coverage of the lines you changed and the mutation score (MutKt): a test that runs code without checking it leaves mutants alive. `../validate-tests/references/test-strength.md` lists which assertion kills which mutant.
 
 ## Steps
 1. Write fakes (if missing), then the tests from the templates.
 2. Run them: `./gradlew :feature:<name>:testDebugUnitTest` (or `:core:<module>:testDebugUnitTest`; `:app:testDevDebugUnitTest` for app tests). Fix failures — in the test if the expectation was wrong, in the code if it's a real bug (tell the user).
-3. Report what's covered, what isn't (and why), and the command to run them.
+3. With the quality gate installed, finish with the validate-tests skill: `./quality test`, `./quality coverage`, `./quality mutation` and, for screens, `./quality snapshots` (first time: `--record`, then a person reviews the goldens).
+4. Report what's covered, what isn't (and why), the coverage % / mutation score from the gate, and the command to run them.

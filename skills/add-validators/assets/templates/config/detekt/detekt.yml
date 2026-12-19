@@ -1,0 +1,107 @@
+# Tezca Detekt configuration, layered on Detekt's defaults (--build-upon-default-config).
+# Protected file: changes need human review (CODEOWNERS); `./quality ci` flags them as policy changes.
+# Lower a threshold or turn a rule off only with the team's approval, never to make a build green.
+config:
+  validation: true
+  warningsAsErrors: false
+
+build:
+  maxIssues: 0
+
+# Tezca rules (quality-tools/detekt-rules). Messages start with the checklist ID (V4, D5, ...).
+tezca:
+  active: true
+  HardcodedDispatcher:
+    active: true
+    excludes: ['**/DispatchersModule.kt', '**/ObserveAsEvents.kt', '**/test/**', '**/androidTest/**']
+  CollectAsStateWithoutLifecycle:
+    active: true
+  SwallowedCancellation:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+  RunBlockingUsage:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+  HardcodedComposeText:
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**']
+  HardcodedColor:
+    active: true
+    excludes: ['**/theme/**', '**/test/**', '**/androidTest/**']
+
+coroutines:
+  GlobalCoroutineUsage:
+    active: true
+  # Needs type resolution (not used here); tezca.HardcodedDispatcher covers it.
+  InjectDispatcher:
+    active: false
+
+# The error-mapping boundaries (architecture §5) catch everything on purpose and turn it into
+# AppError; every other place must catch specific exceptions.
+exceptions:
+  TooGenericExceptionCaught:
+    excludes: ['**/core/network/**/SafeApiCall.kt', '**/core/network/**/SafeCall.kt', '**/core/common/**/DataResult.kt', '**/core/sdk/**/SdkErrors.kt', '**/test/**']
+  SwallowedException:
+    excludes: ['**/core/network/**/SafeApiCall.kt', '**/core/network/**/SafeCall.kt', '**/core/common/**/DataResult.kt', '**/core/sdk/**/SdkErrors.kt', '**/test/**']
+
+complexity:
+  LongParameterList:
+    # Hilt constructors and Compose screens legitimately take many parameters.
+    functionThreshold: 8
+    constructorThreshold: 10
+    ignoreAnnotated: ['Composable', 'Inject', 'AssistedInject']
+  LongMethod:
+    threshold: 80
+  TooManyFunctions:
+    thresholdInFiles: 20
+    thresholdInClasses: 15
+    thresholdInInterfaces: 15
+    ignorePrivate: true
+
+naming:
+  # Navigation 3 files hold NavKeys plus the <feature>Entries function by design.
+  MatchingDeclarationName:
+    active: false
+  FunctionNaming:
+    ignoreAnnotated: ['Composable', 'Test']
+    excludes: ['**/test/**', '**/androidTest/**']
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+style:
+  # Off on purpose: in Compose/HTTP code it flags dp values, status codes and timeouts far more
+  # often than real smells. Q5/Q6 and Dimens cover the UI literals that matter.
+  MagicNumber:
+    active: false
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+  # A new feature's <feature>Entries(navigator) has no screens yet; make-screen starts using it.
+  UnusedParameter:
+    allowedNames: 'ignored|expected|navigator'
+  # Hilt modules: abstract class for @Binds + companion object for @Provides (architecture §7).
+  UtilityClassWithPublicConstructor:
+    ignoreAnnotated: ['Module']
+  ReturnCount:
+    max: 5
+    excludeGuardClauses: true
+    # The error-mapping boundaries return one AppError per HTTP/IO case by design.
+    excludes: ['**/core/network/**/SafeApiCall.kt', '**/core/network/**/SafeCall.kt']
+  ForbiddenComment:
+    active: false
+  # Same limit as ktlint (formatting.MaximumLineLength).
+  MaxLineLength:
+    maxLineLength: 140
+
+performance:
+  # String resources take varargs (UiText); the copy is irrelevant at that size.
+  SpreadOperator:
+    active: false
+
+# ktlint rules (detekt-formatting). `./quality quick --fix` applies their auto-corrections; CI never does.
+formatting:
+  active: true
+  autoCorrect: true
+  MaximumLineLength:
+    maxLineLength: 140
+  FunctionNaming:
+    ignoreWhenAnnotatedWith: ['Composable']

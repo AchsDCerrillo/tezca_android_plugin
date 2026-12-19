@@ -4,6 +4,8 @@ Each item names the source (**R** = [architecture recommendations](https://devel
 
 Severity: **P0** crash / data loss / security, **P1** architecture or quality rule broken, **P2** maintainability.
 
+**Automation.** In projects with the quality gate (add-validators) most rows are executable: `config/quality/rules.json` says which tool checks each ID (Konsist, Detekt + Tezca rules, the module graph, Android Lint) and whether it blocks. Rows that need judgement (D1, D3, D6, D7, U2, U4, V3, V6, V7, B2, Q2, Q3, Q6, Q8, Q10) stay review items — the gate doesn't pretend to automate them. `../../add-validators/references/rule-catalog.md` has the full mapping.
+
 ## Layers and data (R)
 
 | # | Check | Detect | Fix | Sev |
@@ -68,3 +70,15 @@ Severity: **P0** crash / data loss / security, **P1** architecture or quality ru
 | Q9 | Secure storage and transport | tokens in plain SharedPreferences logged/committed; `usesCleartextTraffic="true"`; keystore or service JSON committed | DataStore (+ encryption if sensitive), HTTPS only, `.gitignore` secrets | P0 |
 | Q10 | Notifications and background behave | foreground services without a type; exact alarms without need | correct FGS type, WorkManager | P1 |
 | Q11 | Tests exist for logic | ViewModels/use cases/repositories without unit tests | add-tests | P2 |
+
+## Structure (S) — enforced by the quality gate
+
+| # | Check | Detect | Fix | Sev |
+|---|---|---|---|---|
+| S1 | ViewModels inject use cases only | constructor parameter typed `*Repository`, `*DataSource`, `*Api`, `*Dao`, `*Database`, `HttpClient` | inject a use case (make-usecase) | P1 |
+| S2 | Feature modules are internal | public class/object/interface/function in `:feature:*` other than NavKeys and `<feature>Entries` | `internal` | P1 |
+| S3 | kmp-sdk: no app-side data layer | `*Dto`, `*Dao`, `*Api`, `*DataSource`, `@Entity` in the app; SDK locator used outside `:core:sdk` | belongs in the SDK; bridge through `SdkUseCaseModule` | P1 |
+| S4 | Layers point inward | `domain` imports `.data.`/`.presentation.`; `presentation` imports `.data.` | depend on domain interfaces | P1 |
+| S5 | Core never depends on features or the app | `project(":feature:…")`/`projects.feature…` in a `:core:*` script | invert the dependency | P1 |
+| S6 | No module cycles | cycle in the module graph | extract a `:core:*` module | P1 |
+
