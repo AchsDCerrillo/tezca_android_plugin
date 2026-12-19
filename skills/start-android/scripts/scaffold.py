@@ -252,9 +252,9 @@ def main() -> int:
     if not dest.is_dir():
         parser.error(f"--dest {dest} is not a directory")
 
+    if args.staging and args.staging.exists() and (not args.staging.is_dir() or any(args.staging.iterdir())):
+        parser.error(f"--staging {args.staging} is not empty: pass a new or empty folder (nothing is ever deleted)")
     staging = args.staging or Path(tempfile.mkdtemp(prefix="tezca-android-"))
-    if staging.exists() and any(staging.iterdir()):
-        shutil.rmtree(staging)
     staging.mkdir(parents=True, exist_ok=True)
 
     render(args, staging)

@@ -14,6 +14,8 @@ tezca-android-development). The same command runs for people, coding agents, Git
 Reports land in `quality-reports/` (ignored by Git): `<step>/result.json` with a common schema
 (status PASS / FAIL / NOT_APPLICABLE / UNAVAILABLE, rule ID, path, line, evidence), plus
 `summary.md`. UNAVAILABLE on a mandatory step fails the gate: a tool that didn't run is never a pass.
+Each step deletes its old reports before Gradle runs, and a Gradle failure that no finding explains (a
+module that didn't compile) makes the step UNAVAILABLE, so a broken build can't look green.
 
 ## Rules
 
@@ -34,7 +36,7 @@ first. Automated through:
 | Kover | COV: diff coverage of changed executable lines ≥ 70 % | `quality-reports/coverage/coverage.xml` |
 | MutKt | MUT: killed / (killed + survived + no coverage) ≥ 60 %, measure-first | `build/reports/mutkt/` |
 | Roborazzi | SNAP: Compose snapshots vs committed goldens | `src/test/snapshots/` |
-| SonarQube Community | Tezca Mobile gate on `main` and weekly | `sonar.home.tezcacode.com` |
+| SonarQube Community | Tezca Mobile gate on `main` and weekly | the server in the `SONAR_HOST_URL` variable |
 
 The validators test themselves: `quality-tools/fixtures` holds code that must fail each rule and code
 that must pass. If a rule stops catching its fixture, `./quality architecture` fails.
@@ -73,8 +75,7 @@ Hooks are convenience, not the barrier: `git push --no-verify` skips them, CI do
 
 ## CI
 
-- `.github/workflows/ci.yml`: PRs and pushes to main/dev on the homelab runner
-  `[self-hosted, linux, x64, tezca-quality]`, one job at a time; artifacts uploaded even on failure;
+- `.github/workflows/ci.yml`: PRs and pushes to main/dev on `__RUNS_ON__`; artifacts uploaded even on failure;
   `quality / required` is the single required check. Sonar analyses `main` after merge and waits for the
   real gate result (`sonar.qualitygate.wait=true`).
 - `.github/workflows/weekly.yml`: Sunday early morning (staggered per repo): full suite, global coverage
@@ -86,8 +87,8 @@ Hooks are convenience, not the barrier: `git push --no-verify` skips them, CI do
 
 JDK 17+, Android SDK in user space (`ANDROID_HOME`; `cmdline-tools`, the compileSdk platform and
 build-tools, licenses accepted by the admin), `python3`, `git`. No Docker socket, no sudo for jobs. Limit
-the runner group to the private repositories that should use it. The runner has 4 CPU / 5 GB: the gate
-uses `--max-workers=2` and a 512 MB Gradle client; measure real memory before raising MutKt threads.
+the runner group to the private repositories that should use it. The gate uses `--max-workers=2` and a
+512 MB Gradle client, sized for a small runner; measure real memory before raising MutKt threads.
 
 ### SonarQube provisioning (admin, once per repository)
 

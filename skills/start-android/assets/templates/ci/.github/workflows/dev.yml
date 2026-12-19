@@ -1,6 +1,6 @@
 # Ships a dev-flavor release build (dev BASE_URL) to Firebase App Distribution, but only for a commit
-# on `dev` whose Quality workflow passed: it runs after Quality and builds that exact SHA. The tests
-# already ran in Quality, so this job only builds, signs and uploads.
+# on `dev` whose `quality / required` check passed: it runs after Quality (or by hand) and builds that
+# exact SHA. The tests already ran in Quality, so this job only builds, signs and uploads.
 name: Dev distribution
 
 on:
@@ -12,16 +12,40 @@ on:
 
 permissions:
   contents: read
+  checks: read
 
 concurrency:
   group: dev-distribution
   cancel-in-progress: true
 
 jobs:
+  verify:
+    name: SHA is on dev and passed the quality gate
+    # A push to dev that passed Quality, or a manual run: both are checked against the SHA's own check run.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: SHA is on dev
+        run: git merge-base --is-ancestor "$SHA" origin/dev
+      - name: quality / required succeeded for this exact SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=quality%20%2F%20required" \
+            --jq '[.check_runs[] | .conclusion] | if length == 0 then "missing" elif all(. == "success") then "success" else "failure" end')"
+          echo "quality / required: $conclusion"
+          test "$conclusion" = "success"
+
   firebase:
     name: Android -> Firebase App Distribution
-    # Only a push to dev that passed the gate (or a manual run, which must point at a checked SHA).
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    needs: [verify]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

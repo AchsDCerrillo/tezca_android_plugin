@@ -18,7 +18,6 @@
   },
   "snapshots": {
     "tool": "roborazzi",
-    "changeThreshold": 0.0,
     "enforce": true
   },
   "sonar": {

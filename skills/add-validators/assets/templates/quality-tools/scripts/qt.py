@@ -27,6 +27,10 @@ Subcommands:
   summary     aggregate every result.json, print markdown, exit 1 on failure
   baseline-architecture   write config/quality/architecture-baseline.txt from konsist.json
   pin-actions resolve `uses: owner/repo@tag` to commit SHAs (needs network)
+  clean <step> delete a step's old reports before Gradle runs, so a stale report never counts
+
+Steps that run Gradle take --gradle-exit <code>: a non-zero exit that no FAIL finding explains
+(e.g. a module that did not compile) makes the step UNAVAILABLE instead of PASS.
 """
 from __future__ import annotations
 
@@ -45,6 +49,7 @@ SCHEMA_VERSION = 1
 ROOT = Path(os.environ.get("TEZCA_PROJECT_ROOT", Path(__file__).resolve().parents[2]))
 REPORTS = ROOT / "quality-reports"
 SECRET_RE = re.compile(r"(?i)(token|password|secret|api[_-]?key|authorization)(\s*[:=]\s*|\s+)([^\s\"']{6,})")
+GRADLE_EXIT: int | None = None     # set from --gradle-exit by main()
 SOURCE_SUFFIXES = (".kt", ".kts", ".java", ".xml", ".toml", ".properties", ".pro", ".json", ".yml", ".yaml")
 
 
@@ -156,6 +161,10 @@ def module_of(path: str) -> str | None:
 def write_result(step: str, status: str, findings: list[dict], *, tools=None, summary=None,
                  artifacts=None, reason: str = "", scope: str = "", started: float | None = None,
                  base: str = "") -> dict:
+    if GRADLE_EXIT not in (None, 0) and status != "UNAVAILABLE" and not (status == "FAIL" and any(f.get("status") == "FAIL" for f in findings)):
+        status = "UNAVAILABLE"
+        reason = (f"Gradle exited with {GRADLE_EXIT} and no finding explains it (a module may not have compiled, or a task "
+                  "crashed): reports may be partial. Read the Gradle output above." + (f" Before that: {reason}" if reason else ""))
     result = {
         "schemaVersion": SCHEMA_VERSION,
         "step": step,
@@ -220,7 +229,14 @@ def cmd_changed(args) -> int:
 
 # ---------------------------------------------------------------- graph
 
-INCLUDE_RE = re.compile(r'include\(\s*"(:[^"]+)"\s*\)')
+INCLUDE_CALL_RE = re.compile(r'\binclude\(([^)]*)\)')       # include(":a") and include(":a", ":b")
+MODULE_PATH_RE = re.compile(r'"(:[^"]+)"')
+
+
+def included_modules(settings_text: str) -> list[str]:
+    text = re.sub(r"/\*.*?\*/", "", settings_text, flags=re.S)          # commented-out includes don't count
+    text = re.sub(r"(?m)^\s*//.*$", "", text)
+    return list(dict.fromkeys(m for call in INCLUDE_CALL_RE.findall(text) for m in MODULE_PATH_RE.findall(call)))
 PROJECT_DEP_RE = re.compile(r'(\w+)\(\s*project\(\s*"(:[^"]+)"\s*\)\s*\)')
 TYPESAFE_DEP_RE = re.compile(r'(\w+)\(\s*projects\.([A-Za-z0-9_.]+)\s*\)')
 HARDCODED_COORD_RE = re.compile(r'(implementation|api|ksp|kapt|testImplementation|debugImplementation|compileOnly|runtimeOnly)\(\s*"[\w.\-]+:[\w.\-]+:[\w.\-+]+"\s*\)')
@@ -237,7 +253,7 @@ def typesafe_to_path(accessor: str, modules: list[str]) -> str:
 
 def module_graph() -> tuple[list[str], dict[str, set[str]], list[dict]]:
     settings = ROOT / "settings.gradle.kts"
-    modules = INCLUDE_RE.findall(settings.read_text()) if settings.exists() else []
+    modules = included_modules(settings.read_text()) if settings.exists() else []
     edges: dict[str, set[str]] = {m: set() for m in modules}
     findings: list[dict] = []
     for m in modules:
@@ -573,14 +589,37 @@ def cmd_mutation(args) -> int:
 
 # ---------------------------------------------------------------- snapshots
 
+def snapshot_test_modules() -> list[str]:
+    """Modules whose JVM tests call captureRoboImage (the Roborazzi snapshot API)."""
+    modules = set()
+    for path in ROOT.glob("**/src/test/**/*.kt"):
+        r = rel(path)
+        if r.startswith(("quality-tools/", "build-logic/")) or "/build/" in r:
+            continue
+        try:
+            if "captureRoboImage" in path.read_text(encoding="utf-8", errors="ignore"):
+                modules.add(module_of(r) or r)
+        except OSError:
+            continue
+    return sorted(modules)
+
+
 def cmd_snapshots(args) -> int:
     started = time.time()
     if args.not_applicable:
         return emit(write_result("snapshots", "NOT_APPLICABLE", [], reason=args.not_applicable, started=started))
+    tools = [{"name": "roborazzi", "version": catalog_version("roborazzi")}]
     results = [p for p in ROOT.glob("**/build/test-results/roborazzi/results-summary.json") if "/quality-tools/" not in str(p)]
     compare_dirs = [p for p in ROOT.glob("**/build/outputs/roborazzi") if p.is_dir()]
     if not results and not compare_dirs:
-        return emit(write_result("snapshots", "UNAVAILABLE", [], reason="no Roborazzi output: did verifyRoborazzi run?", started=started))
+        if not snapshot_test_modules():
+            # Not a broken tool: the project has no snapshot test yet (e.g. a fresh project with no screen).
+            miss = finding("SNAP", "", 0, "UI changed but the project has no snapshot test (captureRoboImage) yet. Add one for the "
+                                          "screen or component you changed (add-tests, Snapshots section) and record its golden.",
+                           "roborazzi", status="WARN")
+            return emit(write_result("snapshots", "PASS", [miss], summary={"snapshots": 0, "snapshotTestModules": 0},
+                                     reason="no snapshot tests in the project yet: nothing to compare", tools=tools, started=started))
+        return emit(write_result("snapshots", "UNAVAILABLE", [], reason="no Roborazzi output although snapshot tests exist: did verifyRoborazzi run?", started=started))
     findings, changed, total = [], 0, 0
     for r in results:
         data = load_json(r, {})
@@ -592,8 +631,13 @@ def cmd_snapshots(args) -> int:
                                         f"Snapshot {item.get('type')}: {Path(item.get('golden_file_path', '')).name}. Review the diff; record only with human approval (./quality snapshots --record).",
                                         "roborazzi", evidence=item.get("compare_file_path", "")))
     diffs = [p for d in compare_dirs for p in d.glob("**/*_compare.png")]
+    enforce = thresholds().get("snapshots", {}).get("enforce", True)
+    if not enforce:
+        for f in findings:
+            f["status"] = "WARN"
     return emit(write_result("snapshots", status_of(findings), findings, summary={"snapshots": total, "changed": changed, "diffImages": len(diffs)},
-                             tools=[{"name": "roborazzi", "version": catalog_version("roborazzi")}], started=started, artifacts=diffs[:100]))
+                             tools=tools, started=started, artifacts=diffs[:100],
+                             reason="" if enforce else "snapshots.enforce is false: changes are reported, not blocking"))
 
 
 # ---------------------------------------------------------------- dependencies
@@ -743,6 +787,30 @@ def cmd_summary(args) -> int:
     return 1 if failed else 0
 
 
+# ---------------------------------------------------------------- clean
+
+def cmd_clean(args) -> int:
+    """Delete a step's previous reports so a module that fails before writing one can't be read as green."""
+    app = lambda pattern: [p for p in ROOT.glob(pattern) if "/quality-tools/" not in str(p)]
+    targets = {
+        "quick": lambda: [REPORTS / "quick/detekt.xml", REPORTS / "quick/detekt.sarif"],
+        "architecture": lambda: [REPORTS / "architecture/konsist.json", *(ROOT / "quality-tools").glob("*/build/test-results/test/*.xml")],
+        "test": lambda: [p for p in app("**/build/test-results/**/*.xml")],
+        "lint": lambda: app("**/build/reports/lint-results-*.xml"),
+        "coverage": lambda: [REPORTS / "coverage/coverage.xml"],
+        "mutation": lambda: app("**/build/reports/mutkt/mutation-report.json"),
+        "snapshots": lambda: [*app("**/build/test-results/roborazzi/results-summary.json"), *app("**/build/outputs/roborazzi/**/*_compare.png")],
+    }[args.step]()
+    for p in targets:
+        try:
+            if p.is_file():
+                p.unlink()
+        except OSError as e:
+            print(f"quality: could not delete old report {rel(p)}: {e}", file=sys.stderr)
+            return 1
+    return 0
+
+
 # ---------------------------------------------------------------- main
 
 def main(argv: list[str]) -> int:
@@ -755,14 +823,20 @@ def main(argv: list[str]) -> int:
     s = sub.add_parser("coverage"); s.add_argument("--xml"); s.add_argument("--base"); s.add_argument("--min", type=float); s.add_argument("--full", action="store_true")
     s = sub.add_parser("mutation"); s.add_argument("--not-applicable")
     s = sub.add_parser("snapshots"); s.add_argument("--not-applicable")
+    s = sub.add_parser("clean"); s.add_argument("step", choices=["quick", "architecture", "test", "lint", "coverage", "mutation", "snapshots"])
+    for name in ("quick", "architecture", "tests", "lint", "coverage", "mutation", "snapshots"):
+        sub.choices[name].add_argument("--gradle-exit", type=int)
     s = sub.add_parser("policy"); s.add_argument("--base"); s.add_argument("--approved", action="store_true")
     s = sub.add_parser("summary"); s.add_argument("--steps", required=True)
     args = p.parse_args(argv)
+    global GRADLE_EXIT
+    GRADLE_EXIT = getattr(args, "gradle_exit", None)
     handlers = {
         "changed": cmd_changed, "graph": cmd_graph, "quick": cmd_quick, "architecture": cmd_architecture,
         "tests": cmd_tests, "lint": cmd_lint, "coverage": cmd_coverage, "mutation": cmd_mutation,
         "snapshots": cmd_snapshots, "dependencies": cmd_dependencies, "policy": cmd_policy,
         "summary": cmd_summary, "baseline-architecture": cmd_baseline_architecture, "pin-actions": cmd_pin_actions,
+        "clean": cmd_clean,
     }
     return handlers[args.cmd](args)
 

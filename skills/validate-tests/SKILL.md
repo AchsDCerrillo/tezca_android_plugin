@@ -34,9 +34,12 @@ diff images under `<module>/build/outputs/roborazzi/`, mutants in `<module>/buil
 - **SNAP** — a changed snapshot is either an intended UI change or a regression. Look at the diff image.
   If it's a regression, fix the UI. If it's intended, **don't record it yourself in CI or to silence the
   gate**: tell the user which goldens changed and why; recording (`./quality snapshots --record`) and
-  committing goldens is a reviewed, explicit step.
-- **UNAVAILABLE** — a tool didn't run (no SDK, MutKt incompatible with a variant, no Roborazzi output). It
-  fails the gate. Find out why; for MutKt incompatibility report it with the error — don't switch tools.
+  committing goldens is a reviewed, explicit step. A `SNAP` **WARN** saying the project has no snapshot
+  test yet doesn't block: add one for the screen you changed (add-tests, Snapshots) when it makes sense.
+- **UNAVAILABLE** — a tool didn't run (no SDK, MutKt incompatible with a variant, no Roborazzi output), or
+  Gradle failed with no finding that explains it (often a module that doesn't compile: read the Gradle
+  output). It fails the gate. Find out why; for MutKt incompatibility report it with the error — don't
+  switch tools.
 
 ## 3. Rules for fixing
 - Write tests with the add-tests templates: fakes over mocks, `MainDispatcherRule` + `runTest` + Turbine,

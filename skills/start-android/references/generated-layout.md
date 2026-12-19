@@ -45,7 +45,7 @@
 | `config/quality/` | `rules.json` (catalog by checklist ID), `thresholds.json` (Mobile profile), `protected-paths.txt`, `architecture-baseline.txt` |
 | `config/detekt/detekt.yml` | Detekt + ktlint configuration |
 | `build-logic/.../AndroidQuality{,Root}ConventionPlugin.kt` | Lint, Kover, MutKt, Roborazzi and Sonar on the real variants; `quality*` lifecycle tasks |
-| `.github/workflows/ci.yml` | PRs and pushes to main/dev on the homelab runner: `./quality ci`; `quality / required` check; Sonar on main |
+| `.github/workflows/ci.yml` | PRs and pushes to main/dev on the chosen runner (default `ubuntu-latest`): `./quality ci`; `quality / required` check; Sonar on main |
 | `.github/workflows/weekly.yml` | Sunday audit of main: full suite, every mutant, every snapshot, Sonar |
 | `.github/dependabot.yml`, `.github/CODEOWNERS` | weekly Gradle + Actions updates; reviewers of the quality policy |
 | `docs/quality.md` | how the gate works, thresholds, baselines, hooks, runner, Sonar and protection |

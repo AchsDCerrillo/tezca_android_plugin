@@ -20,13 +20,15 @@ concurrency:
 jobs:
   gate:
     name: quality / gate
-    # Homelab runner (Dokploy, org TezcaCode). Not a sandbox: only private repos and trusted workflows.
-    runs-on: [self-hosted, linux, x64, tezca-quality]
+    # Runner chosen at install time (add_validators.py --runner-labels; default ubuntu-latest).
+    # A self-hosted runner is not a sandbox: use it only for private repos and trusted workflows.
+    runs-on: __RUNS_ON__
     timeout-minutes: 90
     env:
       CI: "true"
       TEZCA_BASE_REF: ${{ github.base_ref || 'main' }}
-      TEZCA_POLICY_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'quality-policy-approved') }}
+      # Policy (POL1-3) is decided on the pull request; a push after an approved PR must not fail on it again.
+      TEZCA_POLICY_APPROVED: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'quality-policy-approved') }}
       GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2 -Xmx512m
 #@if sdk
       GPR_USER: ${{ github.actor }}
@@ -82,7 +84,7 @@ jobs:
     needs: [gate]
     # SonarQube Community analyses main only (no PR analysis without a validated branch plugin).
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, linux, x64, tezca-quality]
+    runs-on: __RUNS_ON__
     timeout-minutes: 60
     env:
       CI: "true"

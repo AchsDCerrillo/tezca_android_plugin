@@ -63,7 +63,7 @@ BUILD_LOGIC_PLUGINS = [
     ("androidQuality", "tezca.android.quality", "AndroidQualityConventionPlugin"),
     ("androidQualityRoot", "tezca.android.quality.root", "AndroidQualityRootConventionPlugin"),
 ]
-GITIGNORE_LINES = ["quality-reports/", ".quality-cache/"]
+GITIGNORE_LINES = ["quality-reports/", ".quality-cache/", "__pycache__/"]
 
 
 # ------------------------------------------------------------------ detection
@@ -72,7 +72,10 @@ def detect(dest: Path) -> dict:
     cfg_path = dest / ".tezca-android.json"
     cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else None
     settings = dest / "settings.gradle.kts"
-    modules = re.findall(r'include\(\s*"(:[^"]+)"\s*\)', settings.read_text()) if settings.exists() else []
+    # include(":a") and include(":a", ":b"): every quoted path inside each include(...) call.
+    text = settings.read_text() if settings.exists() else ""
+    text = re.sub(r"(?m)^\s*//.*$", "", re.sub(r"/\*.*?\*/", "", text, flags=re.S))      # ignore commented-out includes
+    modules = list(dict.fromkeys(m for call in re.findall(r'\binclude\(([^)]*)\)', text) for m in re.findall(r'"(:[^"]+)"', call)))
     catalog = dest / "gradle/libs.versions.toml"
     agp = None
     if catalog.exists():
@@ -379,7 +382,9 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dest", required=True, type=Path)
     p.add_argument("--hooks", default="none", help="comma list: claude, codex, git, or none (opt-in)")
-    p.add_argument("--codeowners", default="", help="owners for protected quality files, e.g. '@acme/mobile-leads' or '@user'")
+    p.add_argument("--codeowners", default="", help="owners for protected quality files: users or teams, e.g. '@acme/mobile-leads' or '@user' (never inferred)")
+    p.add_argument("--runner-labels", default="ubuntu-latest",
+                   help="runs-on for the quality jobs: 'ubuntu-latest' (default) or a comma list for a self-hosted runner, e.g. 'self-hosted,linux,x64,my-label'")
     p.add_argument("--repo-name", help="stable name for the Sonar key and the weekly slot (default: git remote / folder)")
     p.add_argument("--app-variant", default="devDebug", help="variant the gate builds in :app (default devDebug)")
     p.add_argument("--no-workflows", action="store_true", help="don't add .github/ (CI handled elsewhere)")
@@ -405,13 +410,19 @@ def main() -> int:
         p.error(f"unknown hooks: {sorted(unknown)}")
     repo = args.repo_name or info["repo"]
     cron, cron_comment = weekly_cron(repo)
-    owners = args.codeowners.strip() or (f"@{info['owner']}" if info["owner"] else "@REPLACE-WITH-OWNER")
-    values = {"__WEEKLY_CRON__": cron, "__WEEKLY_CRON_COMMENT__": cron_comment, "__CODEOWNERS__": owners}
+    # Never infer owners from the remote: an organization alone (@org) is not a valid code owner and GitHub
+    # would silently ignore the lines. A placeholder shows up as a pending step instead.
+    owners = args.codeowners.strip() or "@REPLACE-WITH-OWNER"
+    labels = [l.strip() for l in args.runner_labels.split(",") if l.strip()]
+    if not labels or any(not re.fullmatch(r"[A-Za-z0-9._-]+", l) for l in labels):
+        p.error("--runner-labels: give runner labels separated by commas (letters, digits, '.', '_' or '-')")
+    runs_on = labels[0] if len(labels) == 1 else "[" + ", ".join(labels) + "]"
+    values = {"__WEEKLY_CRON__": cron, "__WEEKLY_CRON_COMMENT__": cron_comment, "__CODEOWNERS__": owners, "__RUNS_ON__": runs_on}
     flags = {"sdk"} if info["mode"] == "kmp-sdk" else {"native"}
 
+    if args.staging and args.staging.exists() and (not args.staging.is_dir() or any(args.staging.iterdir())):
+        p.error(f"--staging {args.staging} is not empty: pass a new or empty folder (nothing is ever deleted)")
     staging = args.staging or Path(tempfile.mkdtemp(prefix="tezca-quality-"))
-    if staging.exists() and any(staging.iterdir()):
-        shutil.rmtree(staging)
     staging.mkdir(parents=True, exist_ok=True)
     render(staging, flags, values)
 
@@ -456,7 +467,9 @@ def main() -> int:
         "Admin, outside the repo: SonarQube project + Tezca Mobile gate + SONAR_TOKEN secret + SONAR_HOST_URL variable; runner labels; ruleset requiring `quality / required` and code-owner review (docs/quality.md).",
     ]
     if owners == "@REPLACE-WITH-OWNER":
-        report["manual"].append("CODEOWNERS has a placeholder owner: replace @REPLACE-WITH-OWNER (re-run with --codeowners).")
+        report["manual"].append("CODEOWNERS has a placeholder owner: ask who owns the quality policy (a user or an @org/team, not an organization alone) and replace @REPLACE-WITH-OWNER (or re-run with --codeowners).")
+    if runs_on == "ubuntu-latest":
+        report["manual"].append("CI runs on GitHub-hosted ubuntu-latest. For a self-hosted runner, re-run with --runner-labels (or edit runs-on in a policy-approved PR).")
     if not info["tezca"]:
         report["manual"].append("Existing project: measure first. Create reviewed baselines (detektBaseline, ./quality architecture --baseline, lint-baseline.xml) with a remediation plan before enforcing.")
     print(json.dumps(report, indent=2))

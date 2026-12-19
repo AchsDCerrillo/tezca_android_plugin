@@ -2,12 +2,14 @@
 
 ## Common factory contract (applies to every Tezca stack)
 
-- **CI Linux**: org runner `TezcaCode`, `runs-on: [self-hosted, linux, x64, tezca-quality]` (Dokploy,
-  homelab-01). One job per runner; weekly audits are staggered (add_validators.py gives each repo its own
-  10-minute slot between 02:00 and 04:50 CDMX on Sunday, cron in UTC). **CD**: GitHub-hosted Ubuntu.
-- **SonarQube Community** at `https://sonar.home.tezcacode.com` (26.12.0.136340): private project, stable
-  key per repo, per-project analysis token in `SONAR_TOKEN`, URL in the `SONAR_HOST_URL` variable. HTTPS
-  with TLS validation. Tokens never in templates, hooks or logs (`qt.py` redacts token-looking values).
+- **CI Linux**: `runs-on` is chosen at install time with `add_validators.py --runner-labels`: GitHub-hosted
+  `ubuntu-latest` by default, or the labels of your own self-hosted runner (e.g.
+  `self-hosted,linux,x64,<label>`). Keep runner names, hosts and capacity in private docs, not in this
+  plugin. Weekly audits are staggered (each repo gets its own 10-minute slot between 02:00 and 04:50 CDMX
+  on Sunday, cron in UTC) so a shared runner takes one at a time. **CD**: GitHub-hosted Ubuntu.
+- **SonarQube Community** (self-hosted): private project, stable key per repo, per-project analysis token
+  in `SONAR_TOKEN`, server URL in the `SONAR_HOST_URL` repository variable (never in templates). HTTPS with
+  TLS validation. Tokens never in templates, hooks or logs (`qt.py` redacts token-looking values).
 - **No Sonar PR analysis** on Community: `main` after merge + weekly. The PR gate is linters +
   architecture + diff coverage + mutation, and is **not** equivalent to a Sonar PR analysis — say so. Enable
   PR analysis only after validating a branch plugin compatible with the exact Sonar version (never install
@@ -23,16 +25,18 @@
   to main and dev (validates the integrated commit, which is what CD ships), `workflow_dispatch`.
 - `permissions: contents: read`; `persist-credentials: false`; `fetch-depth: 0` for the diff; timeouts;
   concurrency per PR cancels obsolete runs. Never `pull_request_target`.
-- `quality / gate` runs `./quality ci` on the homelab runner and uploads `quality-reports/`, Roborazzi
+- `quality / gate` runs `./quality ci` on the configured runner and uploads `quality-reports/`, Roborazzi
   diffs, MutKt and Lint HTML even when it fails.
 - `quality / required` (GitHub-hosted, seconds) fails unless the gate succeeded — skipped or cancelled
   counts as failure. Make it the **only** required check.
 - `quality / sonar (main)` after a push to main: `./quality sonar` with the token, waits for the real gate.
 - Actions are referenced by tag in the template; `qt.py pin-actions` pins them to commit SHAs (needs
   network) and `./quality dependencies` fails while any `uses:` isn't pinned.
-- The runner is persistent and not a sandbox: only private repos and trusted workflows, runner group
-  restricted to the authorised repos, limited network. The Simplarix registration PAT is never a job
-  secret; protect and rotate it. Residual risk of the shared container is accepted and documented.
+- Policy (POL1-3) is enforced on pull requests (the `quality-policy-approved` label approves it); pushes
+  to main/dev skip it, because the approval already happened on the PR and the ruleset blocks direct pushes.
+- A self-hosted runner is persistent and not a sandbox: only private repos and trusted workflows, runner
+  group restricted to the authorised repos, limited network, and its registration token is never a job
+  secret.
 
 ## `weekly.yml`
 
@@ -90,7 +94,7 @@ merges stay manual and the gate is advisory, not guaranteed.
 JDK 17+ (setup-java installs into the tool cache), Android SDK in user space with `ANDROID_HOME`
 (cmdline-tools, the project's compileSdk platform, build-tools; licences accepted by the admin), Python 3,
 git. No Docker socket, no sudo for jobs. Measure memory on the first `./quality ci` and `./quality weekly`
-(5 GB / 4 CPU, one job at a time) before raising Gradle workers or MutKt threads.
+before raising Gradle workers or MutKt threads (the defaults suit a small runner, one job at a time).
 
 ## Acceptance (to tick off on the first real runs)
 

@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -48,6 +49,10 @@ def thresholds() -> dict:
 
 def relevant_files() -> list[str]:
     changed = set(git("diff", "--name-only", "HEAD").split()) | set(git("ls-files", "--others", "--exclude-standard").split())
+    # Work the agent already committed on this branch counts too (same base as ./quality and CI).
+    base = git("merge-base", "HEAD", os.environ.get("TEZCA_BASE_REF", "origin/main")).strip()
+    if base:
+        changed |= set(git("diff", "--name-only", f"{base}...HEAD").split())
     return sorted(f for f in changed if any(r in f for r in RELEVANT) and not f.startswith("quality-reports/"))
 
 
@@ -106,14 +111,15 @@ def stop(payload: dict) -> int:
                               "Report the remaining findings (quality-reports/summary.md) to the user; do not claim success."})
         return 0
     command = str(cfg.get("stopCommand", "check"))
-    try:
-        proc = subprocess.run([str(ROOT / "quality"), command], cwd=ROOT, capture_output=True, text=True,
-                              timeout=int(cfg.get("stopTimeoutSeconds", 600)))
-    except subprocess.TimeoutExpired:
-        out({"systemMessage": f"./quality {command} timed out in the Stop hook; run it manually before finishing."})
+    returncode, stdout = run_quality(command, int(cfg.get("stopTimeoutSeconds", 600)))
+    if returncode is None:
+        out({"systemMessage": f"./quality {command} timed out in the Stop hook and was stopped; run it manually before finishing."})
         return 0
-    if proc.returncode == 3:
-        return 0                                     # another run holds the worktree lock
+    if returncode == 3:
+        out({"systemMessage": "Another ./quality run holds this worktree's lock, so the Stop hook did not check your change. "
+                              f"Run ./quality {command} once it finishes, before you claim the work is done."})
+        return 0
+    proc = subprocess.CompletedProcess([], returncode, stdout, "")
     if proc.returncode == 0:
         (sd / "last-pass").write_text(current)
         rounds_file.unlink(missing_ok=True)
@@ -128,6 +134,27 @@ def stop(payload: dict) -> int:
     return 0
 
 
+def run_quality(command: str, timeout: int) -> tuple[int | None, str]:
+    """Run ./quality in its own process group so a timeout stops Gradle too and lets ./quality release its lock."""
+    proc = subprocess.Popen([str(ROOT / "quality"), command], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, start_new_session=True)
+    try:
+        stdout, _ = proc.communicate(timeout=timeout)
+        return proc.returncode, stdout
+    except subprocess.TimeoutExpired:
+        for sig, wait in ((signal.SIGTERM, 30), (signal.SIGKILL, 10)):
+            try:
+                os.killpg(proc.pid, sig)
+            except ProcessLookupError:
+                break
+            try:
+                proc.communicate(timeout=wait)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        return None, ""
+
+
 def pre_tool_use(payload: dict) -> int:
     tool_input = payload.get("tool_input") or {}
     path = str(tool_input.get("file_path") or tool_input.get("path") or "")
@@ -135,6 +162,7 @@ def pre_tool_use(payload: dict) -> int:
         return 0
     rel = os.path.relpath(path, ROOT) if os.path.isabs(path) else path
     sys.path.insert(0, str(ROOT / "quality-tools/scripts"))
+    sys.dont_write_bytecode = True                   # no untracked __pycache__ inside a protected path
     import qt  # noqa: E402  (same globs as CI)
     if qt.matches_protected(rel):
         sys.stderr.write(f"{rel} is a protected quality file (config/quality/protected-paths.txt). Changing it is a "

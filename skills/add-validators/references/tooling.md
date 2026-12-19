@@ -14,7 +14,7 @@ Dependabot updates them with everything else).
 | Kover | 0.9.11 | app build | ⚠️ plugin code compiled against the real Kover API; not run on AGP 9 + Robolectric yet |
 | MutKt | 0.6.0 | app build | ⚠️ compiled against the real MutKt API; not run on a real variant yet |
 | Roborazzi | 1.81.0 | app build | ⚠️ compiled against the real plugin API; renderer not run on the runner yet |
-| SonarScanner for Gradle | 7.6.0.18749 | app build | ⚠️ compiled; no analysis against `sonar.home.tezcacode.com` from here |
+| SonarScanner for Gradle | 7.6.0.18749 | app build | ⚠️ compiled; no analysis against a real SonarQube server from here |
 
 "Compiled" means `AndroidQuality*ConventionPlugin.kt` was compiled against the real plugin jars with the
 Android DSL members it touches stubbed (Google Maven is unreachable here). The first real CI run is the
@@ -73,7 +73,7 @@ apply the tools in each module by hand; the wrapper only needs the five lifecycl
 
 ## Resource limits
 
-The homelab runner has 4 CPU / 5 GB and runs one job at a time: Gradle with `--max-workers=2`, no daemon,
+Defaults are sized for a small runner that takes one job at a time: Gradle with `--max-workers=2`, no daemon,
 512 MB client; `quality-tools` with `-Xmx1g`, Konsist tests with 768 MB; MutKt `threads=2`,
 `timeoutMs=30000`, task timeout 40 min (thresholds.json). Raise them only after measuring a real run.
 

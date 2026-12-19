@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCatchClause
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtIsExpression
+import org.jetbrains.kotlin.psi.KtLiteralStringTemplateEntry
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtThrowExpression
@@ -115,7 +116,8 @@ class HardcodedComposeText(config: Config = Config.empty) : Rule(config) {
 
     private fun KtValueArgument.isNonEmptyLiteral(): Boolean {
         val template = getArgumentExpression() as? KtStringTemplateExpression ?: return false
-        return template.entries.isNotEmpty() && template.text.trim('"').isNotBlank()
+        // Only literal words count: "$count" or "${price}" are data, not text to translate.
+        return template.entries.any { entry -> entry is KtLiteralStringTemplateEntry && entry.text.any(Char::isLetter) }
     }
 
     private fun isPreview(expression: KtCallExpression): Boolean =
