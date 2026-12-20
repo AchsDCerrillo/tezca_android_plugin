@@ -34,4 +34,5 @@ Templates: `references/templates.md` (section R = Retrofit, K = Ktor, shared sec
 ## Verify
 - `./gradlew :feature:<name>:compileDebugKotlin`, then `:app:assembleDevDebug` if you touched Hilt wiring (Hilt validates the graph at compile time).
 - Offer an API test through `add-tests` (MockWebServer for Retrofit, MockEngine for Ktor) that checks method, path, query and body against a real response sample — the cheapest way to catch `@SerialName` mistakes.
+- **Quality gate** (projects with `./quality`, see add-validators): run `./quality quick --changed` and `./quality architecture`, fix findings by rule ID with the validate-quality skill, and `./quality check` before you report the work as done (validate-tests for tests, coverage, mutation and snapshots). Fix the code, never the gate: quality config, baselines, goldens and suppressions are policy changes for a human.
 - Tell the user which files changed and which data-source functions `make-repository` can now use.

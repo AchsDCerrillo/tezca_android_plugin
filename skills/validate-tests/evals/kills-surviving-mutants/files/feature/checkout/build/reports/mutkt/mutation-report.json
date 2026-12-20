@@ -1,0 +1,6 @@
+{"schemaVersion":"2","thresholds":{"high":80,"low":60},"files":{"com/acme/shop/feature/checkout/domain/usecase/ApplyCouponUseCase.kt":{"language":"kotlin","source":"","mutants":[
+{"id":"1","mutatorName":"ConditionalsBoundary","description":"changed <= to <","status":"Survived","location":{"start":{"line":8,"column":13},"end":{"line":8,"column":25}}},
+{"id":"2","mutatorName":"ConditionalsBoundary","description":"changed > to >=","status":"Survived","location":{"start":{"line":8,"column":29},"end":{"line":8,"column":51}}},
+{"id":"3","mutatorName":"ConditionalsBoundary","description":"changed < to <=","status":"Survived","location":{"start":{"line":9,"column":13},"end":{"line":9,"column":41}}},
+{"id":"4","mutatorName":"Math","description":"replaced - with +","status":"Survived","location":{"start":{"line":10,"column":16},"end":{"line":10,"column":53}}},
+{"id":"5","mutatorName":"NullReturn","description":"replaced return value with null","status":"Killed","location":{"start":{"line":10,"column":9},"end":{"line":10,"column":53}}}]}}}

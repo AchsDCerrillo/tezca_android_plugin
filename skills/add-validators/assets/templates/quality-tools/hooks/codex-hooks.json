@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "python3 -I quality-tools/hooks/agent_hook.py session-start", "timeout": 30 } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "python3 -I quality-tools/hooks/agent_hook.py stop", "timeout": 900 } ] }
+    ]
+  }
+}

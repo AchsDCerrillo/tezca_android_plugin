@@ -44,7 +44,9 @@ Translation keys must match across locales — quick check for the feature:
 ```bash
 cd feature/<name>/src/main/res && for f in values-*/strings.xml; do diff <(grep -o 'name="[^"]*"' values/strings.xml | sort) <(grep -o 'name="[^"]*"' $f | sort) >/dev/null || echo "keys differ: $f"; done
 ```
-Then offer `add-tests` for the ViewModel (and the repository/use cases you created). If an emulator or device is connected and the user wants it, `./gradlew :app:installDevDebug` and open the screen.
+Then write the tests in the same change (add-tests): the ViewModel (and the repository/use cases you created), and **snapshot tests** for the stateless `Screen` in its loading, content, empty and error states (add-tests templates §Snapshots, Roborazzi). New goldens are recorded explicitly (`./quality snapshots --record`) and reviewed by a person in the PR; never record them to silence a diff. If an emulator or device is connected and the user wants it, `./gradlew :app:installDevDebug` and open the screen.
+
+- **Quality gate** (projects with `./quality`, see add-validators): run `./quality quick --changed` and `./quality architecture`, fix findings by rule ID with the validate-quality skill, and `./quality check` before you report the work as done (validate-tests for tests, coverage, mutation and snapshots). Fix the code, never the gate: quality config, baselines, goldens and suppressions are policy changes for a human.
 
 ## 5. Report
 Layers created/updated (file list), the navigation key and how to reach the screen, strings that still need translation, and the next suggestion (tests, the next screen of the flow).

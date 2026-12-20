@@ -13,6 +13,7 @@ Feature `orders`, package `com.acme.shop.feature.orders`. Tests live in `feature
 8. Migration
 9. Preferences data source
 10. Compose screen
+11. Snapshots (Roborazzi)
 
 ## 1. Fakes: `fake/FakeOrdersRepository.kt`
 ```kotlin
@@ -377,3 +378,38 @@ class OrderListScreenTest {
 }
 ```
 Robolectric uses the default (English) resources, so text matchers use the `values/` strings. Add `@GraphicsMode(GraphicsMode.Mode.NATIVE)` if a test needs real rendering (screenshots).
+
+## 11. Snapshots (Roborazzi): `presentation/orderlist/OrderListScreenSnapshotTest.kt`
+One golden per meaningful state of the **stateless** screen, with everything that changes pixels pinned:
+device size, density, locale, theme, font scale, clock and data. The Roborazzi plugin, its dependencies and
+the renderer flags come from `tezca.android.quality`; goldens live in `src/test/snapshots/` (protected).
+```kotlin
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xhdpi-en-rUS", sdk = [36])
+class OrderListScreenSnapshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun snapshot(name: String, darkTheme: Boolean = false, state: OrderListUiState) {
+        compose.setContent {
+            AppTheme(darkTheme = darkTheme, dynamicColor = false) {
+                OrderListScreen(state = state, onAction = {})
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/snapshots/OrderListScreen_$name.png")
+    }
+
+    @Test fun loading() = snapshot("loading", state = OrderListUiState(isLoading = true))
+    @Test fun content() = snapshot("content", state = OrderListUiState(orders = listOf(order(1), order(2)), isLoading = false))
+    @Test fun content_dark() = snapshot("content_dark", darkTheme = true, state = OrderListUiState(orders = listOf(order(1)), isLoading = false))
+    @Test fun empty() = snapshot("empty", state = OrderListUiState(isLoading = false))
+    @Test fun error() = snapshot("error", state = OrderListUiState(isLoading = false, error = UiText.Resource(R.string.core_ui_error_generic)))
+}
+```
+- Data comes from fixed fakes (`order(1)`), never from `Clock.System.now()` or random values; format dates
+  in the ViewModel so the screen gets plain strings.
+- First run: `./quality snapshots --record` writes the goldens; a person reviews the images in the PR.
+  Afterwards CI runs `./quality snapshots` (verify) and uploads `*_compare.png` diffs when a pixel changes.
+- An intended UI change re-records the affected goldens explicitly and says so in the PR. Never record to
+  make a failing verify pass.
+

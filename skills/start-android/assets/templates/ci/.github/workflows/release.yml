@@ -1,14 +1,43 @@
-# Publishing a GitHub Release (tag v1.2.3) uploads the prod AAB to the Play internal track.
+# Publishing a GitHub Release (tag v1.2.3) uploads the prod AAB to the Play internal track, but only
+# when the tagged commit is on main and its own `quality / required` check passed (not just the PR
+# before it). Tests are not repeated here: Quality already ran them for this SHA.
 name: Release
 
 on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+  checks: read
+
 jobs:
+  verify:
+    name: Tagged SHA passed the quality gate on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: quality / required succeeded for this exact SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=quality%20%2F%20required" \
+            --jq '[.check_runs[] | .conclusion] | if length == 0 then "missing" elif all(. == "success") then "success" else "failure" end')"
+          echo "quality / required: $conclusion"
+          test "$conclusion" = "success"
+
   play:
     name: Android -> Play internal track
+    needs: [verify]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
     env:
       ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/release.keystore
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -20,6 +49,8 @@ jobs:
 #@endif
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,12 +58,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Decode keystore
         run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-      - name: Unit tests
-        run: ./gradlew testProdReleaseUnitTest testReleaseUnitTest
       - name: Build prod AAB
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           ./gradlew :app:bundleProdRelease -PversionCode=${{ github.run_number }} -PversionName="$VERSION"
+      - name: Smoke check the artifact
+        run: test -s app/build/outputs/bundle/prodRelease/app-prod-release.aab
       - name: Upload to Play (internal)
         uses: r0adkll/upload-google-play@v1
         with:

@@ -1,0 +1,472 @@
+{
+  "version": 1,
+  "profile": "mobile",
+  "comment": "Tezca Android rule catalog. IDs D/U/V/B/Q come from skills/android-architecture/references/quality-checklist.md; S are structure rules; the rest are gates. enforce=false: reported, never blocking (human review or measure-first). Protected file.",
+  "detektRuleMap": {
+    "HardcodedDispatcher": "V4",
+    "CollectAsStateWithoutLifecycle": "V2",
+    "SwallowedCancellation": "D5",
+    "RunBlockingUsage": "D2",
+    "HardcodedComposeText": "Q4",
+    "HardcodedColor": "Q5",
+    "GlobalCoroutineUsage": "D10"
+  },
+  "rules": [
+    {
+      "id": "D1",
+      "title": "Data layer is the single source of truth; reads are observable",
+      "severity": "P1",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "D2",
+      "title": "Repositories are main-safe; no runBlocking outside an OkHttp Authenticator",
+      "severity": "P0",
+      "method": "detekt:tezca.RunBlockingUsage",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "D3",
+      "title": "Multi-step writes are atomic (@Transaction / withTransaction)",
+      "severity": "P0",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "D4",
+      "title": "DTOs and entities stay in data packages and are never imported outside them",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "D5",
+      "title": "Errors are typed; generic catches never swallow CancellationException",
+      "severity": "P1",
+      "method": "detekt:tezca.SwallowedCancellation",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "D6",
+      "title": "Non-idempotent requests are not retried automatically",
+      "severity": "P0",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "D7",
+      "title": "Secrets and tokens are not logged (debug-only HTTP logging)",
+      "severity": "P0",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "D8",
+      "title": "One DataStore instance per file (delegate only in :core:datastore)",
+      "severity": "P0",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "D9",
+      "title": "Room schemas exported (no exportSchema = false); migrations tested",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "D10",
+      "title": "Background work is structured (no GlobalScope)",
+      "severity": "P1",
+      "method": "konsist+detekt:coroutines.GlobalCoroutineUsage",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "U1",
+      "title": "A use case has one responsibility: a single public operator fun invoke",
+      "severity": "P2",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "U2",
+      "title": "Business rules live in domain/ViewModel, not in composables",
+      "severity": "P1",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "U3",
+      "title": "Domain has no Android, Compose, Room, DataStore, Retrofit, OkHttp or Ktor imports",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "U4",
+      "title": "Loading is UI state, not a domain concept",
+      "severity": "P2",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "V1",
+      "title": "ViewModels keep mutable state private and expose StateFlow",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "V2",
+      "title": "Lifecycle-aware collection (collectAsStateWithLifecycle)",
+      "severity": "P1",
+      "method": "detekt:tezca.CollectAsStateWithoutLifecycle",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "V3",
+      "title": "No stale-request races (flatMapLatest for changing queries)",
+      "severity": "P1",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "V4",
+      "title": "No hardcoded dispatchers outside DispatchersModule/ObserveAsEvents",
+      "severity": "P1",
+      "method": "detekt:tezca.HardcodedDispatcher",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "V5",
+      "title": "ViewModels hold no Context/Activity/View and don't extend AndroidViewModel",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "V6",
+      "title": "One-off events go through a Channel, not boolean flags in state",
+      "severity": "P2",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "V7",
+      "title": "Loading starts on subscription (onStart + stateIn), not in init",
+      "severity": "P2",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "V8",
+      "title": "Route/Screen split: *Screen composables are stateless",
+      "severity": "P2",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "B1",
+      "title": "KSP, not kapt",
+      "severity": "P2",
+      "method": "graph",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "B2",
+      "title": "Shared build configuration lives in build-logic convention plugins",
+      "severity": "P2",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "B3",
+      "title": "No dataBinding/viewBinding in Compose modules",
+      "severity": "P2",
+      "method": "graph",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "B4",
+      "title": "Versions come from the version catalog (no hardcoded coordinates in module scripts)",
+      "severity": "P2",
+      "method": "graph",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "B5",
+      "title": "Features never depend on other features",
+      "severity": "P1",
+      "method": "graph",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "B6",
+      "title": "targetSdk meets Play's requirement (Android Lint ExpiredTargetSdkVersion)",
+      "severity": "P0",
+      "method": "lint",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "B7",
+      "title": "Release builds are minified",
+      "severity": "P2",
+      "method": "graph",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "Q1",
+      "title": "Edge-to-edge: activities call enableEdgeToEdge(); screens apply insets",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "Q2",
+      "title": "Back navigation is predictable",
+      "severity": "P1",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "Q3",
+      "title": "State survives configuration change and process death",
+      "severity": "P1",
+      "method": "human",
+      "automated": false,
+      "enforce": false
+    },
+    {
+      "id": "Q4",
+      "title": "User-facing text comes from string resources in every locale",
+      "severity": "P1",
+      "method": "detekt:tezca.HardcodedComposeText+lint",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "Q5",
+      "title": "Colors come from MaterialTheme.colorScheme (dark theme works)",
+      "severity": "P1",
+      "method": "detekt:tezca.HardcodedColor",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "Q6",
+      "title": "Accessibility: content descriptions, 48dp targets, scalable text",
+      "severity": "P1",
+      "method": "lint+human",
+      "automated": true,
+      "enforce": false
+    },
+    {
+      "id": "Q7",
+      "title": "No main-thread database queries (allowMainThreadQueries)",
+      "severity": "P0",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "Q8",
+      "title": "Permissions requested in context, minimum set",
+      "severity": "P1",
+      "method": "lint+human",
+      "automated": true,
+      "enforce": false
+    },
+    {
+      "id": "Q9",
+      "title": "Secure transport and storage (no cleartext traffic, no committed keystores/service JSON)",
+      "severity": "P0",
+      "method": "graph",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "Q10",
+      "title": "Foreground services typed; WorkManager for deferrable work",
+      "severity": "P1",
+      "method": "lint+human",
+      "automated": true,
+      "enforce": false
+    },
+    {
+      "id": "Q11",
+      "title": "ViewModels, use cases and repository implementations have unit tests",
+      "severity": "P2",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "S1",
+      "title": "ViewModels inject use cases only (no repositories, data sources, APIs, DAOs)",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "S2",
+      "title": "Feature modules are internal except NavKeys and <feature>Entries",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "S3",
+      "title": "kmp-sdk mode: no app-side data layer; SDK locator only in :core:sdk",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "S4",
+      "title": "Layer imports point inward (presentation → domain ← data)",
+      "severity": "P1",
+      "method": "konsist",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "S5",
+      "title": ":core modules never depend on :feature or :app modules",
+      "severity": "P1",
+      "method": "graph",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "S6",
+      "title": "No module dependency cycles",
+      "severity": "P1",
+      "method": "graph",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "FMT",
+      "title": "ktlint formatting (detekt-formatting); fix with ./quality quick --fix",
+      "severity": "P2",
+      "method": "detekt:formatting",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "DETEKT",
+      "title": "Other Detekt findings (complexity, naming, style, exceptions)",
+      "severity": "P2",
+      "method": "detekt",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "LINT",
+      "title": "Android Lint errors on the real variants",
+      "severity": "P1",
+      "method": "lint",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "TEST",
+      "title": "Unit tests pass",
+      "severity": "P0",
+      "method": "gradle",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "COV",
+      "title": "Diff coverage of changed executable lines >= threshold (Mobile 70%)",
+      "severity": "P1",
+      "method": "kover",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "MUT",
+      "title": "Mutation score on changed code >= threshold (Mobile 60%); measure first, enforce after approval",
+      "severity": "P1",
+      "method": "mutkt",
+      "automated": true,
+      "enforce": false
+    },
+    {
+      "id": "SNAP",
+      "title": "Compose snapshots match the approved goldens",
+      "severity": "P1",
+      "method": "roborazzi",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "DEP",
+      "title": "Dependabot config covers gradle + github-actions; GitHub Actions pinned to commit SHAs",
+      "severity": "P1",
+      "method": "qt",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "POL1",
+      "title": "Changes to protected quality files need human approval (label quality-policy-approved + CODEOWNERS)",
+      "severity": "P0",
+      "method": "qt",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "POL2",
+      "title": "Thresholds are never lowered and rules never disabled without approval",
+      "severity": "P0",
+      "method": "qt",
+      "automated": true,
+      "enforce": true
+    },
+    {
+      "id": "POL3",
+      "title": "New @Suppress / lint ignores / baseline entries need approval",
+      "severity": "P1",
+      "method": "qt",
+      "automated": true,
+      "enforce": true
+    }
+  ]
+}

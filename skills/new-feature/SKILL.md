@@ -28,7 +28,7 @@ A feature is a vertical slice that owns one area of the product — onboarding (
    onboardingEntries(navigator = navigator, onSignedIn = { navigator.replaceAll(HomeKey) })
    ```
    Never add `project(":feature:other")` to a feature.
-6. **Verify:** `./gradlew :feature:<name>:compileDebugKotlin :app:assembleDevDebug`.
+6. **Verify:** `./gradlew :feature:<name>:compileDebugKotlin :app:assembleDevDebug`, then `./quality quick --changed` and `./quality architecture` when the project has the gate (a new feature is all `internal`, registers only through `:app`, and passes as generated; validate-quality fixes anything else by rule ID).
 
 ## What next
 Tell the user what was created, then suggest building the slice. **kmp-sdk:** `make-usecase` (SDK bridge) → `make-viewmodel` → `make-screen`. **native:** `make-api` (endpoints) → `make-database` / `make-preferences` (local data) → `make-repository` → `make-usecase` → `make-viewmodel` + `make-screen` per screen. `make-screen` can do the whole chain for one screen in a single pass.

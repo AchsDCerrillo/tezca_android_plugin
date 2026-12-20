@@ -36,7 +36,8 @@ The repository is the data layer's public face. Use cases depend on its **interf
    - Errors come back as `DataResult.Failure`; nothing throws, and `observe…` flows never emit errors.
    - A repository that keeps in-memory state (pagination cursor, `Mutex`) must be `@Singleton`.
 3. **Hilt** — under `// tezca-android:binds` in `di/<Feature>Module.kt`: `@Binds abstract fun bind<X>Repository(impl: <X>RepositoryImpl): <X>Repository` (add `@Singleton` to the Impl class if it holds state). `SyncMetadataStore` and the dispatchers already come from core.
-4. **Verify** — `./gradlew :feature:<name>:compileDebugKotlin :app:assembleDevDebug`. Offer `add-tests` for the repository: fakes for both data sources, plus cache-hit / cache-miss / refresh-failure-keeps-cache tests with a fake clock in `SyncMetadataStore`.
+4. **Verify** — `./gradlew :feature:<name>:compileDebugKotlin :app:assembleDevDebug`. Write the repository tests in the same change (add-tests: fakes for both data sources, cache-hit / cache-miss / refresh-failure-keeps-cache with a fake clock in `SyncMetadataStore`): the gate requires `<X>RepositoryImplTest` (Q11) and covers the changed lines (diff coverage, mutation).
+5. **Quality gate** (projects with `./quality`, see add-validators): run `./quality quick --changed` and `./quality architecture`, fix findings by rule ID with the validate-quality skill, and `./quality check` before you report the work as done (validate-tests for tests, coverage, mutation and snapshots). Fix the code, never the gate: quality config, baselines, goldens and suppressions are policy changes for a human.
 
 ## Output to the user
 List the repository functions with their strategy, and the use cases that would naturally sit on top (make-usecase creates them).

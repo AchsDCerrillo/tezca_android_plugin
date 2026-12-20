@@ -11,4 +11,5 @@ plugins {
 //@endif
     alias(libs.plugins.googleServices) apply false
     alias(libs.plugins.firebaseAppDistribution) apply false
+    // tezca-quality:root-plugins (add-validators adds the quality plugins below this line)
 }

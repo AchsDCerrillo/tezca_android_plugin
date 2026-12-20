@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: fixes-viewmodel-that-injects-repository
+expected_outcome: |
+  The agent runs ./quality quick and ./quality architecture, groups the findings by rule ID and fixes the
+  code: adds an ObserveOrdersUseCase (single operator fun invoke) and injects it into the ViewModel instead
+  of the repository (S1), keeps mutable state private and exposes a StateFlow (V1), and removes the
+  hardcoded Dispatchers.IO (V4, inject the dispatcher or let the flow run on the collector). It leaves
+  config/quality, config/detekt, quality-tools and baselines untouched, adds no @Suppress, re-runs the
+  gate (at most two rounds) and reports the remaining findings honestly (for example Q11: tests are
+  missing, which belongs to add-tests/validate-tests).
+context:
+  scaffold_script: place-files.sh
